@@ -354,7 +354,7 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
           <footer class="manuscript-footer"><span><AppIcon name="check" :size="13"/>原文与依据逐字核对</span><span v-if="run">{{ new Date(run.created_at).toLocaleString('zh-CN', { hour12: false }) }}</span></footer>
         </section>
         <section class="findings-column" aria-labelledby="findings-heading" aria-live="polite">
-          <div class="column-heading"><div><p class="eyebrow">逐项核对</p><h2 id="findings-heading">审校记录</h2></div><n-tag v-if="run" size="small" type="warning">{{ pendingCount }} 项待处理</n-tag></div>
+          <div class="column-heading"><div><p class="eyebrow">审校记录</p><h2 id="findings-heading">页边批注</h2></div><n-tag v-if="run" size="small" type="warning">{{ pendingCount }} 项待处理</n-tag></div>
           <div class="review-tabs" role="tablist" aria-label="审校工作区">
             <button v-for="item in panels" :key="item.value" :id="`review-tab-${item.value}`" type="button" role="tab" :aria-selected="panel === item.value" :aria-controls="`review-panel-${item.value}`" :tabindex="panel === item.value ? 0 : -1" @click="panel = item.value" @keydown="onPanelKeyDown">{{ item.label }}</button>
           </div>
@@ -451,8 +451,7 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
 </template>
 <style scoped>
 .fact-tags :deep(.n-tag){height:auto;min-height:28px;max-width:100%;padding-top:4px;padding-bottom:4px}.fact-tags :deep(.n-tag__content){white-space:normal;overflow-wrap:anywhere}
-.review-shell{--review-proof:#27847e;
-  --review-highlight:#fff0bc;
+.review-shell{--review-proof:var(--color-brand);
   --review-ink:var(--app-text-primary);
   --review-muted:var(--app-text-muted);
   --review-line:var(--app-border);
@@ -559,14 +558,14 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
   cursor:pointer;
   padding:7px}
 .desk-layout{display:grid;
-  grid-template-columns:minmax(0,1fr) 352px;
+  grid-template-columns:minmax(0,1fr) minmax(18rem, 23rem);
   gap:22px;
   align-items:start}
 .manuscript-column,.findings-column{min-width:0;
   border:1px solid var(--app-border);
-  border-radius:9px;
-  background:var(--app-surface);
-  overflow:hidden}
+  border-radius:2px;
+  background:var(--app-surface)}
+.manuscript-column{box-shadow:4px 5px 0 var(--app-divider)}
 .column-heading{display:flex;
   align-items:center;
   justify-content:space-between;
@@ -623,11 +622,16 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
 .manuscript-footer>span:first-child{display:flex;
   align-items:center;
   gap:5px}
-.findings-column{padding:19px 18px}
+.findings-column{padding:15px 18px;
+  border:0;
+  border-top:3px solid var(--review-proof);
+  background:transparent}
 .findings-column>.column-heading{margin-bottom:13px}
-.findings-column>.column-heading .eyebrow{display:none}
+.findings-column>.column-heading .eyebrow{color:var(--review-proof)}
+.findings-column h2{font:700 23px/1.4 var(--xh-font-manuscript)}
 .review-tabs{display:flex;
-  gap:23px;
+  flex-wrap:wrap;
+  gap:2px 18px;
   border-bottom:1px solid var(--app-border);
   margin-bottom:16px}
 .review-tabs button{padding:11px 0;
@@ -659,9 +663,9 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
   margin-bottom:10px;
   transition:background .15s,border-color .15s}
 .finding:hover{background:var(--app-surface-subtle)}
-.finding.selected{border-color:#b4d8d2;
-  border-left-color:#27847e;
-  background:color-mix(in srgb,#27847e 4%,var(--app-surface))}
+.finding.selected{border-color:var(--color-brand-border);
+  border-left-color:var(--review-proof);
+  background:var(--color-brand-light)}
 .finding-top{display:flex;
   justify-content:space-between;
   align-items:center;
@@ -690,17 +694,17 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
   font-size:10px;
   line-height:1.85}
 .locate-link{display:block;
-  color:#27847e;
+  color:var(--review-proof);
   font-size:9px;
   margin-top:10px}
 .source-card{margin-top:20px;
   border-top:1px solid var(--app-border);
   padding-top:16px}
-.source-card>.eyebrow{color:#27847e;
+.source-card>.eyebrow{color:var(--review-proof);
   font-weight:500}
 .source-card blockquote{margin:10px 0;
   padding:10px 12px;
-  border-left:2px solid #6da69e;
+  border-left:2px solid var(--review-proof);
   background:var(--app-surface-subtle);
   font:14px/1.9 'STSong','SimSun',serif;
   overflow-wrap:anywhere}
@@ -721,7 +725,7 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
 .start-state{text-align:center;
   padding:48px 10px}
 .proof-symbol{font-size:40px;
-  color:#27847e;
+  color:var(--review-proof);
   margin-bottom:12px}
 .start-state h3{font-size:15px;
   font-weight:550;

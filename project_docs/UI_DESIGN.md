@@ -28,3 +28,14 @@
 - 截图来自虚构示例。真实模型长跑及全工作台移动端适配另行验收。
 
 [桌面作品库](screenshots/desk-library.png) · [窄屏作品库](screenshots/desk-library-mobile.png) · [章节编辑](screenshots/desk-writing.png) · [桌面审校](screenshots/desk-review.png) · [窄屏审校](screenshots/desk-review-mobile.png)
+
+## 出版工作室
+
+长篇小说作者可从书架封面进入最新建档的作品。其他作品列在书目中，保留进度和审校入口。手稿使用宋体和独立纸面，工具使用系统字体。朱砂用于主操作、章号和页边批注。已有的审校高亮继续标出正文疑点，右栏显示相应的设定或历史依据。
+
+在窄屏上，目录、手稿及资料通过顶部切换区独立展示。切换仅改变面板的可见性，章节编辑器仍保留输入。作品库和审校在窄屏使用纵向布局。
+
+- 使用生产构建与隔离数据库在 Edge 运行浏览器验证。覆盖搜索、新建入口、封面继续创作、保存并重新加载手稿、规则审校定位、确认和撤销，以及既有的模拟 AI 审校、人物事实和资料面板。
+- 比较 1440px 和 390px 截图，检查 320px 搜索无结果状态。截图使用虚构作品。浏览器验证使用已提交的后端，当前工作区未完成的人物身份迁移独立验收。
+
+[桌面手稿](screenshots/desk-writing.png) · [窄屏手稿](screenshots/desk-writing-mobile.png) · [页边批注](screenshots/desk-review.png)

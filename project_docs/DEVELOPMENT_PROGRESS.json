@@ -1,6 +1,6 @@
 {
   "version": "0.10.0",
-  "updated_at": "2026-11-07",
+  "updated_at": "2026-11-20",
   "next_order": [
     "F04",
     "F02",
@@ -18,7 +18,8 @@
     "F14",
     "F15",
     "F16",
-    "F17"
+    "F17",
+    "F18"
   ],
   "baseline": {
     "unit_passed": 1799,
@@ -354,6 +355,18 @@
         "project_docs/VALIDATION.md"
       ],
       "completed_at": "2026-11-07"
+    },
+    {
+      "id": "F18",
+      "group": "next",
+      "priority": "P2",
+      "title": "出版工作室界面",
+      "status": "done",
+      "acceptance": "作品库呈现封面和书目，章节写作使用手稿布局，一致性审校配有页边批注。检查桌面和窄屏布局，验证主要导航、稿件保存和审校处理，更新 README 中对应的示例截图。",
+      "evidence": [
+        "project_docs/UI_DESIGN.md"
+      ],
+      "completed_at": "2026-11-20"
     },
     {
       "id": "X01",

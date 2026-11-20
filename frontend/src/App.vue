@@ -19,21 +19,21 @@ const naiveTheme = computed(() =>
 
 // ─── 静态调色板（不随主题变化，提升出来避免 computed 重建字符串）─────────────
 const LIGHT_PALETTE = {
-  primary:        '#285c51',
-  primaryHover:   '#356e61',
-  primaryPressed: '#20483f',
-  primarySuppl:   '#4d7c6d',
-  text1:          '#222d28',
-  text2:          '#4b564e',
-  text3:          '#626d63',
-  border:         '#dfdfd4',
-  divider:        '#e8e8de',
-  surface:        '#fffefa',
-  tableStriped:   '#f7f6f0',
-  tableHover:     '#f7f6f0',
-  inputBg:        '#fffefa',
-  drawerBg:       '#f4f2eb',
-  selectBorder:   '#285c51',
+  primary:        '#972f20',
+  primaryHover:   '#a64331',
+  primaryPressed: '#782317',
+  primarySuppl:   '#a64331',
+  text1:          '#29201b',
+  text2:          '#554239',
+  text3:          '#6d574c',
+  border:         '#d8c9ba',
+  divider:        '#e7dccf',
+  surface:        '#fffbf3',
+  tableStriped:   '#f4ebdf',
+  tableHover:     '#f4ebdf',
+  inputBg:        '#fffbf3',
+  drawerBg:       '#f5efe4',
+  selectBorder:   '#972f20',
 } as const
 
 const DARK_PALETTE = {

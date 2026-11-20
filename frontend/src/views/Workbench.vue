@@ -7,16 +7,20 @@
         <span class="workspace-divider" />
       </template>
       <template #actions>
-        <button class="workspace-tab active" type="button" @click="workAreaRef?.ensureAssistedMode()">章节创作</button>
+        <button class="workspace-tab active" type="button" @click="openManuscript">章节创作</button>
         <n-button v-if="reviewChapter" tag="a" size="small" quaternary :href="`/book/${slug}/review/${reviewChapter}`" target="_blank" rel="noopener noreferrer">一致性审校 ↗</n-button>
         <button class="workspace-tab" type="button" @click="openReferencePanel('bible')">人物设定</button>
         <n-dropdown trigger="click" :options="workspaceTools" @select="openWorkspaceTool"><button class="workspace-tab workspace-more" type="button">更多工具<AppIcon name="chevron" :size="12" /></button></n-dropdown>
       </template>
     </StatsTopBar>
 
+    <nav class="compact-desk-nav" aria-label="写作区">
+      <button v-for="item in compactDeskTabs" :key="item.key" type="button" :aria-pressed="compactDesk === item.key" @click="showCompactDesk(item.key)">{{ item.label }}</button>
+    </nav>
     <n-spin :show="pageLoading" class="workbench-spin" description="加载工作台…">
-      <div class="workbench-inner">
+      <div class="workbench-inner" :data-compact-desk="compactDesk">
         <n-split
+          class="chapter-split"
           direction="horizontal"
           :min="WORKBENCH_SPLIT.sidebarMin"
           :max="WORKBENCH_SPLIT.sidebarMax"
@@ -41,6 +45,7 @@
           <template #2>
             <div class="wb-main-split" :class="{ 'wb-right-collapsed': rightCollapsed }">
               <n-split
+                class="manuscript-split"
                 direction="horizontal"
                 :min="WORKBENCH_SPLIT.mainMin"
                 :max="WORKBENCH_SPLIT.mainMax"
@@ -62,9 +67,9 @@
                 </template>
 
                 <template #2>
-                  <div v-if="rightCollapsed" class="wb-right-strip" @click="toggleRight">
+                  <button v-if="rightCollapsed" type="button" class="wb-right-strip" aria-label="展开页边资料" @click="toggleRight">
                     <span class="wb-strip-icon">◀</span>
-                  </div>
+                  </button>
                   <SettingsPanel
                     v-else
                     :slug="slug"
@@ -141,6 +146,11 @@ const writingPipelineStep = computed(() => workAreaRef.value?.writingPipelineSte
 
 async function onSidebarChapterSelect(chapterId: number, title = '') {
   await handleChapterSelect(chapterId, title)
+  openManuscript()
+}
+
+function openManuscript() {
+  showCompactDesk('manuscript')
   workAreaRef.value?.ensureAssistedMode?.()
 }
 
@@ -174,7 +184,7 @@ function onDeskChangeSignalFromPanels() {
 function onOpenSettingsPanelFromChild(e: Event) {
   const panel = (e as CustomEvent<{ panel?: string }>).detail?.panel
   if (typeof panel === 'string' && isWorkbenchSettingsPanelName(panel)) {
-    rightPanel.value = panel
+    openReferencePanel(panel)
   }
 }
 
@@ -190,9 +200,22 @@ const handlePlanAct = (actId: string, actTitle: string) => {
 }
 
 const rightCollapsed = ref(readStorageBoolean(storageKeys.workbenchRightPanelCollapsed))
+const compactDeskTabs = [
+  { key: 'chapters', label: '目录' },
+  { key: 'manuscript', label: '手稿' },
+  { key: 'references', label: '资料' },
+] as const
+type CompactDesk = typeof compactDeskTabs[number]['key']
+const compactDesk = ref<CompactDesk>('manuscript')
+
+function showCompactDesk(section: CompactDesk) {
+  if (section === 'references') rightCollapsed.value = false
+  compactDesk.value = section
+}
 
 function toggleRight() {
   rightCollapsed.value = !rightCollapsed.value
+  if (rightCollapsed.value) compactDesk.value = 'manuscript'
   writeStorageBoolean(storageKeys.workbenchRightPanelCollapsed, rightCollapsed.value)
 }
 
@@ -227,7 +250,7 @@ const workspaceTools = [
   { label: '角色档案', key: 'sandbox' }, { type: 'divider', key: 'divider' },
   { label: '人物关系图', key: 'characters' }, { label: '地点关系图', key: 'location-graph' },
 ]
-function openReferencePanel(panel: string) { rightCollapsed.value = false; onSettingsPanelChange(panel) }
+function openReferencePanel(panel: string) { showCompactDesk('references'); onSettingsPanelChange(panel) }
 function openWorkspaceTool(key: string) {
   if (key === 'characters' || key === 'location-graph' || key === 'operations') void router.push(`/book/${slug.value}/${key}`)
   else openReferencePanel(key)
@@ -320,9 +343,9 @@ watch(
   --wb-line: var(--app-border-strong);
   --wb-line-soft: var(--app-border);
   --wb-shadow-card: 0 1px 3px #26355606;
-  height: 100vh;
+  height: 100dvh;
   min-height: 0;
-  max-height: 100vh;
+  max-height: 100dvh;
   overflow: hidden;
   background: var(--app-page-bg, #f0f2f8);
   display: flex;
@@ -401,6 +424,7 @@ watch(
   justify-content: center;
   cursor: pointer;
   background: var(--app-surface);
+  border: 0;
   border-left: 1px solid var(--plotpilot-split-border);
   color: var(--app-text-muted);
   font-size: 12px;
@@ -411,5 +435,62 @@ watch(
 .wb-right-strip:hover {
   background: var(--plotpilot-panel-muted);
   color: var(--app-text-primary);
+}
+
+.compact-desk-nav { display: none; }
+
+@media (max-width: 880px) {
+  .compact-desk-nav {
+    display: flex;
+    gap: 8px;
+    padding: 5px 10px;
+    background: var(--app-surface);
+    border-block-end: 1px solid var(--app-border);
+  }
+
+  .compact-desk-nav button {
+    min-height: 36px;
+    padding: 4px 14px;
+    border: 0;
+    background: transparent;
+    color: var(--app-text-secondary);
+  }
+
+  .compact-desk-nav button[aria-pressed="true"] {
+    color: var(--color-brand);
+    background: var(--color-brand-light);
+  }
+
+  .chapter-split :deep(.n-split__resize-trigger-wrapper) { display: none; }
+
+  .chapter-split :deep(.n-split-pane-1),
+  .chapter-split :deep(.n-split-pane-2) {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  .workbench-inner:not([data-compact-desk="chapters"]) .chapter-split > :deep(.n-split-pane-1),
+  .workbench-inner[data-compact-desk="chapters"] .chapter-split > :deep(.n-split-pane-2),
+  .workbench-inner:not([data-compact-desk="references"]) .manuscript-split > :deep(.n-split-pane-2),
+  .workbench-inner[data-compact-desk="references"] .manuscript-split > :deep(.n-split-pane-1) {
+    display: none;
+  }
+}
+
+@media (max-width: 650px) {
+  .workbench :deep(.topbar-center),
+  .workbench :deep(.ai-tools-label) { display: none; }
+
+  .workbench :deep(.stats-top-bar) { gap: 4px; padding-inline: 8px; }
+  .workbench :deep(.top-bar-actions) { gap: 2px; }
+  .workbench :deep(.action-trigger),
+  .workbench :deep(.settings-trigger) { width: 27px; }
+  .workbench :deep(.topbar-left) { gap: 4px; }
+  .workbench :deep(.ai-tools-trigger) { padding-inline: 5px; }
+  .workbench :deep(.work-main) { padding-inline: 10px; }
+  .workbench :deep(.editor-header-main) { flex-wrap: wrap; }
+  .workbench :deep(.editor-body textarea) { padding-inline: 12px; }
 }
 </style>

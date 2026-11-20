@@ -87,6 +87,7 @@
                 <div class="editor-header">
                   <div class="editor-header-main">
                     <div class="editor-title">
+                      <span class="manuscript-folio">手稿 / 第 {{ String(currentChapter.number).padStart(2, '0') }} 章</span>
                       <h3>{{ currentChapter.title || deskChapterTitle }}</h3>
                       <n-tag size="small" :type="currentChapter.word_count > 0 ? 'success' : 'default'" round>
                         {{ currentChapter.word_count > 0 ? '已收稿' : '未收稿' }}
@@ -2365,6 +2366,14 @@ defineExpose({ ensureAssistedMode, streamingChapterNumber, writingPipelineStep }
   font: 700 23px/1.4 var(--xh-font-manuscript);
   word-break: keep-all;
   overflow-wrap: anywhere;
+}
+
+.manuscript-folio {
+  flex-basis: 100%;
+  color: var(--color-brand);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: .13em;
 }
 
 .editor-body {

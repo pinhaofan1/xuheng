@@ -3,15 +3,14 @@
     <WorkspaceNav section="library" @create="openCreateModal" @refresh="handleRefreshList" />
     <main class="home-content">
       <header class="library-topbar">
-        <span>我的工作空间</span>
+        <span class="studio-name">出版工作室</span>
         <span class="local-workspace"><i aria-hidden="true" />本地存储</span>
       </header>
       <div class="library-content">
         <header class="library-heading">
           <div>
-            <p class="library-eyebrow">叙衡 <span aria-hidden="true">/</span> 创作档案</p>
+            <p class="library-eyebrow">叙衡 <span aria-hidden="true">/</span> 手稿书架</p>
             <h1>作品库</h1>
-            <p class="library-description">继续写作，或回看需要核对的章节。</p>
           </div>
           <n-button type="primary" @click="openCreateModal">
             <template #icon><AppIcon name="plus" /></template>
@@ -57,6 +56,7 @@
           <BookLibrary
             v-else
             :books="filteredBooks"
+            :show-cover="!searchQuery.trim()"
             :busy="Boolean(deletingSlug)"
             @open="navigateToBook"
             @delete="requestDeleteBooks([$event])"
@@ -522,6 +522,12 @@ onMounted(() => {
   min-width: 0;
 }
 
+.studio-name {
+  color: var(--app-text-primary);
+  font: 700 18px var(--xh-font-manuscript);
+  letter-spacing: .08em;
+}
+
 .library-topbar {
   min-height: 65px;
   padding: 0 clamp(24px, 5vw, 72px);
@@ -551,7 +557,7 @@ onMounted(() => {
 .library-content {
   max-width: 1320px;
   margin: 0 auto;
-  padding: clamp(32px, 5vw, 62px) clamp(24px, 5vw, 72px) 48px;
+  padding: clamp(24px, 3vw, 40px) clamp(20px, 4vw, 56px) 48px;
 }
 
 .library-heading {
@@ -559,7 +565,7 @@ onMounted(() => {
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
-  padding-bottom: 27px;
+  padding-bottom: 18px;
   border-bottom: 1px solid var(--app-border-strong);
 }
 
@@ -574,15 +580,9 @@ onMounted(() => {
 .library-eyebrow span { margin-inline: 4px; }
 
 .library-heading h1 {
-  font: 700 clamp(42px, 5.3vw, 72px)/1.15 var(--xh-font-manuscript);
+  font: 700 clamp(2rem, 1.45rem + 2vw, 3.25rem)/1.15 var(--xh-font-manuscript);
   letter-spacing: .025em;
   margin: 0;
-}
-
-.library-description {
-  font-size: 14px;
-  color: var(--app-text-secondary);
-  margin: 14px 0 0;
 }
 
 .library-heading :deep(.n-button) {
@@ -593,8 +593,8 @@ onMounted(() => {
 .library-overview {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 16px 0;
-  margin: 0 0 32px;
+  padding: 10px 0;
+  margin: 0 0 22px;
   border-bottom: 1px solid var(--app-border);
 }
 
