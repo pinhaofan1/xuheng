@@ -567,7 +567,7 @@ async def test_real_pipeline_reuses_model_bundle_and_completes_local_auxiliary_r
 def test_daemon_tick_excludes_another_process_and_recovers_after_exit(tmp_path):
     from engine.runtime.daemon_loop import process_exclusive_tick
     from hashlib import sha256
-    import asyncio
+    import time
     key = sha256(b"book").hexdigest()
     path = tmp_path / ".xuheng-workers" / (key + ".lock")
     script = """import sys
@@ -589,7 +589,12 @@ sys.stdin.readline()
                 host._process_novel.assert_not_awaited()
             finally:
                 worker.kill()
-        process_exclusive_tick(host, loop, novel)
+        # Windows may release the dead process's byte-range locks asynchronously.
+        # Exercise the daemon's next polls, stopping on the first successful tick.
+        deadline = time.monotonic() + 5
+        while not host._process_novel.await_count and time.monotonic() < deadline:
+            process_exclusive_tick(host, loop, novel)
+            time.sleep(.02)
         host._process_novel.assert_awaited_once()
     finally:
         loop.close()

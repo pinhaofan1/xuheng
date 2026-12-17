@@ -22,10 +22,10 @@
     "F18"
   ],
   "baseline": {
-    "unit_passed": 1799,
+    "unit_passed": 1852,
     "unit_skipped": 7,
-    "browser_passed": 15,
-    "evidence": "project_docs/RELEASE_0.10.md"
+    "browser_passed": 20,
+    "evidence": "project_docs/WORKBENCH_VALIDATION.md"
   },
   "items": [
     {

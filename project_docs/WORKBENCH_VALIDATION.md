@@ -31,3 +31,13 @@
 F15 使用 `python -m pytest tests/unit/application/audit/test_operations.py tests/unit/engine/test_durable_aftermath.py -q`。审校任务原子登记，第二个管理器可观察活跃任务，45 秒心跳过期会停止自动重发，拒绝旧执行者覆盖已中断状态。两个独立进程竞争同一本书的章后任务，只有一个领取成功。托管执行器按作品使用操作系统互斥锁，进程退出后可再次获取。索引仍按作业标识、正文和向量批次令牌保护。跨调度器的统一租约和所有业务写入的迟到结果隔离尚未完整验证，F15 保持进行中。
 
 F14 将叙衡版本统一为 0.10.0，上游基础为 PlotPilot 4.7.2。CI 增加版本校验。跨平台通过情况以 GitHub Actions 为准。F01 等待原未知用量核对，F05 等待独立人工标注，均未勾选。
+
+## 本地交付检查
+
+功能提交 `fc97236c`，后续调整 Windows 进程退出测试，按守护进程轮询方式等待操作系统释放文件锁。重复竞争时仍断言只有一个执行者。
+
+- `python -m pytest tests/unit -q` 通过 1,852 项，跳过 7 项，45 条警告。
+- `npm --prefix frontend run build` 通过，`npm --prefix frontend run test:e2e` 通过 20 个场景。
+- `python scripts/evaluation/evaluate_xuheng.py --output .validation/offline-evaluation.json` 在固定规则样本中检出 24 条，误报 3 条，漏报 2 条，27 条证据均可定位。
+- `python scripts/sync_release_version.py --check` 和 `python scripts/sync_progress.py --check` 通过。
+- `python scripts/package_xuheng.py` 打包后，用 `python scripts/smoke_xuheng_package.py .release/Xuheng-browser-0.10.0.zip` 检查清单、解压启动、未配置模型的离线审校和隔离双库恢复，均通过。
