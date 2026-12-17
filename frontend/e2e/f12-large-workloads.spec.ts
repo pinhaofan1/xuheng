@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 test.use({ baseURL: 'http://127.0.0.1:8011' })
 
-test('F12 100k manuscript and 2000 character graph stay usable at desktop and mobile widths', async ({ page }) => {
+test('F12 edit a 100k character manuscript', async ({ page }) => {
   test.setTimeout(90_000)
   const samples: Record<string, number> = {}
   await page.route('https://**', route => route.abort())
@@ -28,6 +28,12 @@ test('F12 100k manuscript and 2000 character graph stay usable at desktop and mo
   await expect.poll(async () => (await editor.inputValue()).length).toBe(manuscript.length + 20)
   samples.editP95Ms = edits.sort((a,b) => a-b)[18]
   await editor.fill(original)
+  console.log('F12 editor timings (ms):', JSON.stringify(samples))
+})
+
+test('F12 navigate 2000 people and 5000 edges on desktop and mobile', async ({ page }) => {
+  const samples: Record<string, number> = {}
+  await page.route('https://**', route => route.abort())
   const people = Array.from({ length: 2000 }, (_, index) => ({
     id: `f12-person-${index}`,
     name: `测试人物${String(index).padStart(3, '0')}`,
@@ -57,6 +63,8 @@ test('F12 100k manuscript and 2000 character graph stay usable at desktop and mo
   await expect(locate).toBeVisible()
   const status = page.locator('.crg-toolbar [role=status]')
   await expect(status).toContainText('共 2000 人 · 当前 100 个节点')
+  samples.controlsReadyMs = Date.now() - graphStart
+  await expect(page.locator('.crg-chart canvas').first()).toBeVisible()
   samples.graphReadyMs = Date.now() - graphStart
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 })

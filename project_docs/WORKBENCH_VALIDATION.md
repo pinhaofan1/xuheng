@@ -30,7 +30,7 @@
 
 F15 使用 `python -m pytest tests/unit/application/audit/test_operations.py tests/unit/engine/test_durable_aftermath.py -q`。审校任务原子登记，第二个管理器可观察活跃任务，45 秒心跳过期会停止自动重发，拒绝旧执行者覆盖已中断状态。两个独立进程竞争同一本书的章后任务，只有一个领取成功。托管执行器按作品使用操作系统互斥锁，进程退出后可再次获取。索引仍按作业标识、正文和向量批次令牌保护。跨调度器的统一租约和所有业务写入的迟到结果隔离尚未完整验证，F15 保持进行中。
 
-F14 将叙衡版本统一为 0.10.0，上游基础为 PlotPilot 4.7.2。CI 增加版本校验。跨平台通过情况以 GitHub Actions 为准。F01 等待原未知用量核对，F05 等待独立人工标注，均未勾选。
+F14 将叙衡版本统一为 0.10.0，上游基础为 PlotPilot 4.7.2。CI 增加版本校验。提交 `675cb646` 的 [GitHub Actions 双平台验收](https://github.com/pinhaofan1/xuheng/actions/runs/49988937508) 在 Windows 和 Ubuntu 均通过，包含安装依赖、版本检查、后端单元测试、离线评估、前端构建、20 个浏览器场景及交付包解压启动和恢复。F01 等待原未知用量核对，F05 等待独立人工标注，均未勾选。
 
 ## 本地交付检查
 
@@ -41,3 +41,9 @@ F14 将叙衡版本统一为 0.10.0，上游基础为 PlotPilot 4.7.2。CI 增�
 - `python scripts/evaluation/evaluate_xuheng.py --output .validation/offline-evaluation.json` 在固定规则样本中检出 24 条，误报 3 条，漏报 2 条，27 条证据均可定位。
 - `python scripts/sync_release_version.py --check` 和 `python scripts/sync_progress.py --check` 通过。
 - `python scripts/package_xuheng.py` 打包后，用 `python scripts/smoke_xuheng_package.py .release/Xuheng-browser-0.10.0.zip` 检查清单、解压启动、未配置模型的离线审校和隔离双库恢复，均通过。
+
+## 冷启动复测
+
+将长文编辑和大图谱拆成独立的浏览器场景。分开后裸导航曾耗时 3.48 至 4.15 秒。移除外部字体加载、跳过普通浏览器中的桌面 IPC 初始化、并行获取人物和知识数据并异步加载图表组件后，生产构建与本地 21 个浏览器场景通过。10 万字填入并核对耗时 26.11 秒，按键 P95 为 60 毫秒。
+
+运行 `npm --prefix frontend run test:e2e -- f12-large --grep "navigate 2000" --repeat-each=3`。三次从新页面导航开始，到图谱筛选控件和节点统计就绪分别为 541、425、426 毫秒，到画布可见分别为 551、435、436 毫秒。数据来自本机 Playwright 拦截的固定人物与关系响应，未计入远程数据库或模型开销。

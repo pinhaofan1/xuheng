@@ -31,11 +31,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { defineAsyncComponent, ref, shallowRef, computed, watch, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { knowledgeApi } from '../../api/knowledge'
 import { bibleApi } from '../../api/bible'
-import GraphChart from '../charts/GraphChart.vue'
+
 import { convertGraph, type VisNode, type VisEdge, type EChartsGraphData, type EChartsNode } from '../../utils/visToEcharts'
 import {
   tripleStringAttrs,
@@ -43,6 +43,7 @@ import {
 } from '../../utils/knowledgeFactDisplay'
 import { mergeKnowledgeFactsWithBibleCharacters } from '../../utils/characterGraphMerge'
 
+const GraphChart = defineAsyncComponent(() => import('../charts/GraphChart.vue'))
 const props = defineProps<{ slug: string }>()
 const router = useRouter()
 
@@ -60,8 +61,8 @@ interface Fact {
 }
 
 const loading = ref(false)
-const facts = ref<Fact[]>([])
-const graphData = ref<EChartsGraphData>({ nodes: [], links: [] })
+const facts = shallowRef<Fact[]>([])
+const graphData = shallowRef<EChartsGraphData>({ nodes: [], links: [] })
 const limit = ref(100)
 const showLabels = ref(true)
 const filterText = ref('')
@@ -202,15 +203,13 @@ const redraw = async () => {
 const reload = async () => {
   loading.value = true
   try {
-    const res = await knowledgeApi.getKnowledge(props.slug)
-    let merged = (res.facts || []) as Fact[]
-    try {
-      const bible = await bibleApi.getBible(props.slug)
-      merged = mergeKnowledgeFactsWithBibleCharacters(merged, bible.characters || []) as Fact[]
-    } catch {
-      merged = mergeKnowledgeFactsWithBibleCharacters(merged, []) as Fact[]
-    }
-    facts.value = merged
+    const slug = props.slug
+    const [res, bible] = await Promise.all([
+      knowledgeApi.getKnowledge(slug),
+      bibleApi.getBible(slug).catch(() => null),
+    ])
+    if (slug !== props.slug) return
+    facts.value = mergeKnowledgeFactsWithBibleCharacters((res.facts || []) as Fact[], bible?.characters || []) as Fact[]
     limit.value = 100
     await redraw()
     visibleIds.value = null

@@ -198,6 +198,11 @@ async function ensureTauriBackendReady(): Promise<void> {
  * 初始化 API（应用启动时调用一次）
  */
 export async function initApiClient(): Promise<void> {
+  if (!isTauriRuntime()) {
+    syncLegacyRootsFromV1()
+    await initTauriConnection()
+    return
+  }
   let port: number | null = null
   try {
     const { invoke } = await import('@tauri-apps/api/core')

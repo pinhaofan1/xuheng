@@ -24,7 +24,7 @@
   "baseline": {
     "unit_passed": 1852,
     "unit_skipped": 7,
-    "browser_passed": 20,
+    "browser_passed": 21,
     "evidence": "project_docs/WORKBENCH_VALIDATION.md"
   },
   "items": [
@@ -332,10 +332,13 @@
       "group": "next",
       "priority": "P2",
       "title": "跨平台 CI 与发布一致性",
-      "status": "in_progress",
+      "status": "done",
       "kind": "verification",
       "acceptance": "Windows/Linux 的后端、构建和浏览器检查有 CI 结果；版本号、文档和交付包一致，干净环境可复现。",
-      "evidence": []
+      "evidence": [
+        "project_docs/WORKBENCH_VALIDATION.md"
+      ],
+      "completed_at": "2026-12-17"
     },
     {
       "id": "F15",
