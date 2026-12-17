@@ -21,24 +21,46 @@ class ReviewJobManager:
         self.lock = threading.RLock()
         self.journal = journal
         self.completed_lookup = completed_lookup
-        if journal:
-            for job in journal.jobs():
-                if job["status"] in {"queued", "running"}:
-                    if completed_lookup and completed_lookup(job["novel_id"], job["id"]):
+        self.owner = uuid4().hex
+        self._sync()
+
+    def _sync(self):
+        if not self.journal:
+            return
+        for job in self.journal.jobs():
+            if job.get("owner") == self.owner:
+                continue
+            if job["status"] in {"queued","running"}:
+                observed = job["updated_at"]
+                age = (datetime.now(timezone.utc) - datetime.fromisoformat(observed)).total_seconds()
+                if not job.get("owner") or age > 45:
+                    if self.completed_lookup and self.completed_lookup(job["novel_id"], job["id"]):
                         job.update(status="completed", stage="审校结果已恢复", run_id=job["id"], error="")
                     else:
-                        job.update(status="interrupted", stage="服务重启，任务已中断", error="未自动重试；在途请求可能已计费，请核对结果后重新发起")
+                        job.update(status="interrupted", stage="执行心跳已中断", error="未自动重试；在途请求可能已计费，请核对结果后重新发起")
+                    job.pop("owner", None)
                     job["updated_at"] = datetime.now(timezone.utc).isoformat()
-                    journal.save_job(job)
-                self.jobs[job["id"]] = {**job, "event": threading.Event()}
+                    if not self.journal.expire_review(observed, job):
+                        job = self.journal.review_job(job["id"])
+            self.jobs[job["id"]] = {**job, "event": threading.Event()}
 
     def _save(self, job):
         job["updated_at"] = datetime.now(timezone.utc).isoformat()
         if self.journal:
-            self.journal.save_job(job)
+            current = self.journal.save_job(job)
+            if current:
+                job["event"].set()
+                job.pop("owner", None)
+                job.update(current)
+            elif job.get("owner") == self.owner:
+                saved = self.journal.review_job(job["id"])
+                if saved and saved.get("cancel_requested"):
+                    job["cancel_requested"] = True
+                    job["event"].set()
 
     def start(self, novel_id: str, number: int, operation, request=None, retry_of=None) -> dict:
         with self.lock:
+            self._sync()
             if retry_of:
                 child = self.find_retry(novel_id,retry_of)
                 if child:
@@ -54,12 +76,15 @@ class ReviewJobManager:
                     break
                 if self.jobs[key]["status"] not in {"queued", "running"}:
                     self.jobs.pop(key)
-            job = {"id": uuid4().hex, "novel_id": novel_id, "number": number,
+            job = {"id": uuid4().hex, "owner": self.owner, "novel_id": novel_id, "number": number,
                    "status": "queued", "stage": "准备审校", "created_at": datetime.now(timezone.utc).isoformat(),
                    "run_id": None, "error": "", "cancel_requested": False, "retry_of": retry_of,
                    "updated_at": datetime.now(timezone.utc).isoformat(), "event": threading.Event()}
             if self.journal:
-                self.journal.save_job(job, request or {})
+                existing = self.journal.save_job(job, request or {})
+                if existing:
+                    self._sync()
+                    return self._public(existing)
             self.jobs[job["id"]] = job
         def progress(stage):
             with self.lock:
@@ -97,10 +122,13 @@ class ReviewJobManager:
 
     @staticmethod
     def _public(job):
-        return {k: v for k, v in job.items() if k != "event"}
+        return {k: v for k, v in job.items() if k not in {"event", "owner"}}
 
     def get(self, novel_id: str, job_id: str) -> dict:
         with self.lock:
+            cached = self.jobs.get(job_id)
+            if self.journal and (not cached or (cached.get("owner") != self.owner and cached["status"] in {"queued", "running"})):
+                self._sync()
             job = self.jobs.get(job_id)
             if job is None:
                 raise ReviewUnavailable("任务已中断或已过期；可查询已保存的运行历史，再决定是否重新发起")
@@ -113,6 +141,7 @@ class ReviewJobManager:
 
     def history(self, novel_id):
         with self.lock:
+            self._sync()
             return [self.get(novel_id,j["id"]) for j in sorted(self.jobs.values(), key=lambda j:j["created_at"], reverse=True)
                     if j["novel_id"] == novel_id][:100]
 
@@ -122,6 +151,7 @@ class ReviewJobManager:
 
     def active(self, novel_id: str, number: int) -> dict | None:
         with self.lock:
+            self._sync()
             return next((self._public(j) for j in self.jobs.values() if j["novel_id"] == novel_id
                          and j["number"] == number and j["status"] in {"queued", "running"}), None)
 
@@ -130,6 +160,10 @@ class ReviewJobManager:
         with self.lock:
             job = self.jobs[job_id]
             if job["status"] in {"queued", "running"}:
+                if self.journal and job.get("owner") != self.owner:
+                    self.journal.request_review_cancel(job_id)
+                    self._sync()
+                    return self._public(self.jobs[job_id])
                 job["cancel_requested"] = True
                 job["event"].set()
                 job["stage"] = "已请求取消，在途模型请求结束后停止；服务商仍可能计费"

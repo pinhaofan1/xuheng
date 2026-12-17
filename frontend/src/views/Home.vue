@@ -12,12 +12,23 @@
             <p class="library-eyebrow">叙衡 <span aria-hidden="true">/</span> 手稿书架</p>
             <h1>作品库</h1>
           </div>
-          <n-button type="primary" @click="openCreateModal">
-            <template #icon><AppIcon name="plus" /></template>
-            新建作品
-          </n-button>
+          <div class="library-actions">
+            <n-button secondary :loading="importingDemo" @click="importDemo">
+              体验审校示例
+            </n-button>
+            <n-button type="primary" @click="openCreateModal">
+              <template #icon><AppIcon name="plus" /></template>
+              新建作品
+            </n-button>
+          </div>
         </header>
 
+        <details class="quick-start">
+          <summary>第一次使用？从示例开始</summary>
+          <p>点击「体验审校示例」查看第二章的审校报告。点选问题，核对高亮原文和人物设定。</p>
+          <p>进入章节编辑器，修改并保存正文，再运行「规则审校」。本地规则无需密钥。使用「AI 深度审校」前，请在模型设置中填写服务地址、模型名和密钥并测试连接。</p>
+          <p>关键词检索免费。使用混合检索或重排时，在「检索模型」中分别配置 Embedding 和 Reranker。AI 请求会产生用量，运行后可在「任务与用量」核对，在审校页点击「导出报告」。</p>
+        </details>
         <dl class="library-overview" aria-label="作品概览">
           <div><dt>作品</dt><dd>{{ books.length }} <small>部</small></dd></div>
           <div><dt>已写章节</dt><dd>{{ totalChapters }} <small>章</small></dd></div>
@@ -281,6 +292,7 @@ const createInputRef = ref<any>(null)
 const showAdvanced = ref(false)
 const creating = ref(false)
 const loading = ref(false)
+const importingDemo = ref(false)
 
 const books = ref<BookListItem[]>([])
 const totalChapters = computed(() => books.value.reduce((sum, book) => sum + (book.chapter_count || 0), 0))
@@ -355,6 +367,24 @@ const fetchBooks = async () => {
     message.error('加载失败')
   } finally {
     loading.value = false
+  }
+}
+
+const importDemo = async () => {
+  if (books.value.some(book => book.slug === 'xuheng-demo' && book.title === '潮汐与余烬 · 审校示例')) {
+    await router.push('/book/xuheng-demo/review/2')
+    return
+  }
+  importingDemo.value = true
+  try {
+    const result = await novelApi.importDemo()
+    message.success('示例已添加，可以查看正文证据和设定审校报告')
+    await fetchBooks()
+    await router.push(result.review_url)
+  } catch {
+    message.error('示例添加失败，请检查后端是否已就绪后重试')
+  } finally {
+    importingDemo.value = false
   }
 }
 
@@ -568,6 +598,10 @@ onMounted(() => {
   padding-bottom: 18px;
   border-bottom: 1px solid var(--app-border-strong);
 }
+
+.quick-start { margin-top: 16px; font-size: 14px; line-height: 1.8; }
+.quick-start summary { cursor: pointer; color: var(--color-brand); }
+.library-actions { display:flex; flex-wrap:wrap; gap:8px; }
 
 .library-eyebrow {
   font-size: 12px;

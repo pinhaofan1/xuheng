@@ -1,6 +1,6 @@
 {
   "version": "0.10.0",
-  "updated_at": "2026-11-20",
+  "updated_at": "2026-12-17",
   "next_order": [
     "F04",
     "F02",
@@ -241,30 +241,39 @@
       "group": "next",
       "priority": "P1",
       "title": "同名人物消歧、合并与重命名",
-      "status": "todo",
+      "status": "done",
       "kind": "feature",
       "acceptance": "同书同名和别名人物可区分、预览合并及重命名；关系、引用和事实同步，跨书不串联。",
-      "evidence": []
+      "evidence": [
+        "project_docs/WORKBENCH_VALIDATION.md"
+      ],
+      "completed_at": "2026-12-17"
     },
     {
       "id": "F08",
       "group": "next",
       "priority": "P1",
       "title": "后台增量索引与删除清理",
-      "status": "in_progress",
+      "status": "done",
       "kind": "feature",
       "acceptance": "章节新增、修改、删除只更新受影响索引；可查看进度、取消及恢复，旧向量与缓存不残留。",
-      "evidence": []
+      "evidence": [
+        "project_docs/WORKBENCH_VALIDATION.md"
+      ],
+      "completed_at": "2026-12-17"
     },
     {
       "id": "F09",
       "group": "next",
       "priority": "P1",
       "title": "超长篇分层历史召回",
-      "status": "in_progress",
+      "status": "done",
       "kind": "feature",
       "acceptance": "在超过 100 章、50 万字符的作品上验证历史召回；结合全文与摘要，引用仍可定位到原文，记录性能与成本。",
-      "evidence": []
+      "evidence": [
+        "project_docs/WORKBENCH_VALIDATION.md"
+      ],
+      "completed_at": "2026-12-17"
     },
     {
       "id": "F10",
@@ -297,20 +306,26 @@
       "group": "next",
       "priority": "P2",
       "title": "长章节与大图谱交互优化",
-      "status": "todo",
+      "status": "done",
       "kind": "feature",
       "acceptance": "长正文编辑、节点筛选/定位与关系展开可用；在固定设备及规模下记录响应性能，补齐窄屏检查。",
-      "evidence": []
+      "evidence": [
+        "project_docs/WORKBENCH_VALIDATION.md"
+      ],
+      "completed_at": "2026-12-17"
     },
     {
       "id": "F13",
       "group": "next",
       "priority": "P2",
       "title": "首次使用引导与完整示例",
-      "status": "todo",
+      "status": "done",
       "kind": "feature",
       "acceptance": "新用户从导入示例、配置模型到编辑、审校、查看报告有连贯入口；配置缺失和失败均有清晰下一步。",
-      "evidence": []
+      "evidence": [
+        "project_docs/WORKBENCH_VALIDATION.md"
+      ],
+      "completed_at": "2026-12-17"
     },
     {
       "id": "F14",
@@ -327,7 +342,7 @@
       "group": "next",
       "priority": "P2",
       "title": "多进程任务协调",
-      "status": "todo",
+      "status": "in_progress",
       "kind": "feature",
       "acceptance": "任务领取、租约、心跳与恢复支持多个执行进程；进程竞争和退出不造成重复执行或重复计费。",
       "evidence": []

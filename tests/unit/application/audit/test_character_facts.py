@@ -8,7 +8,7 @@ from infrastructure.persistence.database.evidence_review_store import EvidenceRe
 
 def test_empty_facts_preserve_legacy_rule_hash():
     profile = CharacterRule(id='person', name='沈澜')
-    legacy = profile.model_dump(exclude={'facts'})
+    legacy = profile.model_dump(exclude={'facts','character_id'})
     assert RuleSet(profiles=[profile]).content_hash() == text_hash(json.dumps([legacy],ensure_ascii=False,sort_keys=True))
 
 

@@ -124,6 +124,7 @@
                       v-model:value="editorDisplayContent"
                       type="textarea"
                       placeholder="章节内容..."
+                      :input-props="{ spellcheck: false }"
                       :autosize="false"
                       :readonly="isAssistedReadOnly"
                       @update:value="handleContentChange"

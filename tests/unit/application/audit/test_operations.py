@@ -317,3 +317,28 @@ def test_retry_submits_once_retains_history_and_original_options(api,journal,mon
     assert repeated["id"]==first["id"]
     assert seen==[("book",1,2048,"已保存正文")]
     assert len(manager.history("book"))==2
+
+
+def test_another_manager_cannot_interrupt_or_duplicate_live_review(journal):
+    gate = threading.Event()
+    manager = ReviewJobManager(journal=journal)
+    first = manager.start("book", 1, lambda p,c: (gate.wait(5), {"id":"ok"})[1])
+    try:
+        observer = ReviewJobManager(journal=OperationJournal(journal.path))
+        second = observer.start("book", 1, lambda p,c: pytest.fail("duplicate review"))
+        assert first["id"] == second["id"]
+        assert second["status"] in ("running", "queued")
+    finally:
+        gate.set()
+    wait_for(observer, "book", first["id"], "completed")
+
+
+def test_expired_review_rejects_late_owner(journal):
+    stamp = "2025-01-01T00:00:00+00:00"
+    job = dict(id="expired", owner="old", novel_id="book", number=3, status="running",
+               stage="等待", updated_at=stamp, created_at=stamp, cancel_requested=False)
+    journal.save_job(job, {})
+    observer = ReviewJobManager(journal=journal)
+    assert observer.get("book","expired")["status"] == "interrupted"
+    journal.save_job({**job,"status":"completed"})
+    assert journal.review_job("expired")["status"] == "interrupted"

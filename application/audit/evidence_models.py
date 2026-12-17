@@ -22,6 +22,7 @@ class CharacterRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(min_length=1, max_length=80, pattern=r"^[\w-]+$")
     name: str = Field(min_length=1, max_length=40)
+    character_id: str | None = Field(default=None, min_length=1, max_length=180)
     aliases: list[str] = Field(default_factory=list, max_length=12)
     allowed_magic: list[str] = Field(default_factory=list, max_length=5)
     forbidden_actions: list[str] = Field(default_factory=list, max_length=8)
@@ -82,15 +83,21 @@ class RuleSet(BaseModel):
     @model_validator(mode="after")
     def unambiguous_names(self):
         ids: set[str] = set()
-        names: dict[str, str] = {}
+        names: dict[str, CharacterRule] = {}
+        linked: set[str] = set()
         for profile in self.profiles:
             if profile.id in ids:
                 raise ValueError("人物 ID 不能重复")
             ids.add(profile.id)
+            if profile.character_id:
+                if profile.character_id in linked:
+                    raise ValueError('同一个稳定人物 ID 只能链接一份审校档案')
+                linked.add(profile.character_id)
             for name in [profile.name, *profile.aliases]:
-                if name in names and names[name] != profile.id:
-                    raise ValueError(f"人物名或别名重复：{name}")
-                names[name] = profile.id
+                previous = names.get(name)
+                if previous and previous.id != profile.id and not (previous.character_id and profile.character_id):
+                    raise ValueError(f"同名或共用别名的人物须分别链接稳定人物 ID：{name}")
+                names[name] = profile
         if sum(len(profile.source_text()) for profile in self.profiles) > 20_000:
             raise ValueError('人物设定合计最多 20000 字符，请精简后再保存')
         return self
@@ -100,6 +107,8 @@ class RuleSet(BaseModel):
         profiles = []
         for profile in self.profiles:
             payload = profile.model_dump()
+            if payload['character_id'] is None:
+                payload.pop('character_id')
             if not payload['facts']:
                 payload.pop('facts')
             profiles.append(payload)

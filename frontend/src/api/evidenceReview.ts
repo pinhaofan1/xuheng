@@ -2,6 +2,7 @@
 import { apiClient } from './config'
 
 export interface CharacterRule {
+  character_id?: string | null
   id: string
   name: string
   aliases: string[]

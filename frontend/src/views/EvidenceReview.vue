@@ -10,6 +10,7 @@ import WorkspaceNav from '@/components/layout/WorkspaceNav.vue'
 import AppIcon from '@/components/layout/AppIcon.vue'
 import RetrievalSettings from '@/components/global/RetrievalSettings.vue'
 import SearchIndexControls from '@/components/SearchIndexControls.vue'
+import IdentityPanel from '@/components/IdentityPanel.vue'
 import FactReviewPanel from '@/components/FactReviewPanel.vue'
 
 const route = useRoute()
@@ -142,10 +143,15 @@ async function importCharacters() {
     if (key !== routeKey.value) return
     let added = 0
     for (const profile of preview.profiles) {
-      const existing = rules.value.profiles.find(item => item.name === profile.name)
+      const unique = preview.profiles.filter(item => item.name === profile.name).length === 1
+      const existing = rules.value.profiles.find(item => item.id === profile.id ||
+        (profile.character_id && item.character_id === profile.character_id)) ??
+        rules.value.profiles.find(item => unique && !item.character_id && item.name === profile.name)
       if (existing) {
+        existing.character_id = profile.character_id
+        existing.aliases = [...new Set([...existing.aliases, ...profile.aliases])]
         existing.facts = [...new Set([...(existing.facts || []), ...(profile.facts || [])])].slice(0,24)
-      } else if (rules.value.profiles.length < 64 && !rules.value.profiles.some(item => item.aliases.includes(profile.name))) {
+      } else if (rules.value.profiles.length < 64) {
         rules.value.profiles.push(profile); added++
       }
     }
@@ -416,9 +422,10 @@ onBeforeRouteUpdate((to, from) => to.params.id !== from.params.id || to.params.s
     <n-drawer-content title="审校设置" closable><aside class="rules-column">          <div class="column-heading"><div><p class="eyebrow">判断依据</p><h2>人物设定</h2></div><n-tag size="small" :type="rulesDirty ? 'warning' : 'default'">{{ rulesDirty ? '未保存' : '已同步' }}</n-tag></div>
           <p class="muted help">通用事实交给 AI 对照；动作限制用于本地规则。常用武器不等于禁止其他武器。可从创作人物库导入草稿，核对保存后生效。</p>
           <n-button block secondary :disabled="disabled" @click="importCharacters">从作品人物库导入草稿</n-button>
+          <IdentityPanel :key="novel" :novel="novel" :disabled="disabled || rulesDirty" @changed="refresh" />
           <n-empty v-if="!rules.profiles.length" description="先添加需要检查的人物" class="rule-empty" />
           <fieldset v-for="(profile, index) in rules.profiles" :key="profile.id" class="profile" :disabled="disabled">
-            <legend>{{ profile.name || `人物 ${index + 1}` }}</legend>
+            <legend>{{ profile.name || `人物 ${index + 1}` }}<small v-if="profile.character_id"> · {{ profile.character_id }}</small></legend>
             <label :for="`name-${profile.id}`">人物名</label>
             <n-input :input-props="{ id: `name-${profile.id}` }" v-model:value="profile.name" placeholder="例如：林烬" :maxlength="40" :disabled="disabled" />
             <label>别名</label><n-dynamic-tags v-model:value="profile.aliases" :max="12" :disabled="disabled" />

@@ -5,15 +5,27 @@
         人物关系图：优先来自「叙事与知识」人物三元组；若无则自动用 Bible 人物关系补齐。内部占位名（如 char 005）会被过滤。
       </n-text>
       <n-space :size="8">
+        <label for="cast-filter">筛选人物</label>
+        <input id="cast-filter" v-model="filterText" placeholder="输入姓名" @input="visibleIds = null" />
+        <label for="cast-focus">定位人物</label>
+        <select id="cast-focus" v-model="focusedPerson" @change="locatePerson">
+          <option :value="null">全部人物</option>
+          <option v-for="node in graphData.nodes" :key="node.id" :value="node.id">{{ node.name }}</option>
+        </select>
+        <n-button size="small" secondary :disabled="!focusedPerson" @click="expandOneLayer">展开一层</n-button>
         <n-button size="small" quaternary :loading="loading" @click="reload">刷新</n-button>
         <n-button size="small" secondary @click="goToKnowledge">编辑三元组</n-button>
+        <n-button size="small" @click="showLabels = !showLabels">{{ showLabels ? '隐藏标签' : '显示标签' }}</n-button>
+        <n-button v-if="limit < graphData.nodes.length && !visibleIds && !filterText" size="small" @click="limit += 100">再显示 100 人</n-button>
+        <span role="status">共 {{ graphData.nodes.length }} 人 · 当前 {{ visibleGraph.nodes.length }} 个节点 · {{ visibleGraph.links.length }} 条关系</span>
       </n-space>
     </div>
     <div class="crg-chart">
       <div v-if="emptyHint" class="crg-empty">
         <n-empty description="尚无可用人物关系（知识库人物三元组为空且 Bible 未配置关系）" size="small" />
       </div>
-      <GraphChart v-else :nodes="graphData.nodes" :links="graphData.links" height="100%" @node-click="handleNodeClick" />
+      <n-empty v-else-if="filterText && !visibleGraph.nodes.length" description="没有匹配的人物" />
+      <GraphChart v-else :show-labels="showLabels" :nodes="visibleGraph.nodes" :links="visibleGraph.links" height="100%" @node-click="handleNodeClick" />
     </div>
   </div>
 </template>
@@ -50,6 +62,42 @@ interface Fact {
 const loading = ref(false)
 const facts = ref<Fact[]>([])
 const graphData = ref<EChartsGraphData>({ nodes: [], links: [] })
+const limit = ref(100)
+const showLabels = ref(true)
+const filterText = ref('')
+const focusedPerson = ref<string | null>(null)
+const visibleIds = ref<Set<string> | null>(null)
+const visibleGraph = computed(() => {
+  let nodes = graphData.value.nodes
+  if (filterText.value.trim()) {
+    const query = filterText.value.trim().toLocaleLowerCase()
+    nodes = nodes.filter(node => node.name.toLocaleLowerCase().includes(query))
+  }
+  if (visibleIds.value) nodes = nodes.filter(node => visibleIds.value!.has(node.id))
+  else if (!filterText.value.trim()) nodes = nodes.slice(0, limit.value)
+  const ids = new Set(nodes.map(node => node.id))
+  return { nodes, links: graphData.value.links.filter(link => ids.has(link.source) && ids.has(link.target)) }
+})
+
+function neighborsOf(ids: Set<string>) {
+  const neighbors = new Set(ids)
+  for (const link of graphData.value.links) {
+    if (ids.has(link.source)) neighbors.add(link.target)
+    if (ids.has(link.target)) neighbors.add(link.source)
+  }
+  return neighbors
+}
+
+function locatePerson() {
+  filterText.value = ''
+  visibleIds.value = focusedPerson.value ? new Set([focusedPerson.value]) : null
+}
+
+function expandOneLayer() {
+  if (!focusedPerson.value) return
+  filterText.value = ''
+  visibleIds.value = neighborsOf(visibleIds.value ?? new Set([focusedPerson.value]))
+}
 
 const emptyHint = computed(() => facts.value.length === 0 && !loading.value)
 
@@ -163,7 +211,11 @@ const reload = async () => {
       merged = mergeKnowledgeFactsWithBibleCharacters(merged, []) as Fact[]
     }
     facts.value = merged
+    limit.value = 100
     await redraw()
+    visibleIds.value = null
+    focusedPerson.value = null
+    filterText.value = ''
   } catch (error) {
     console.error('Failed to load character graph:', error)
     window.$message?.error('加载人物关系图失败，请稍后重试')
@@ -173,7 +225,9 @@ const reload = async () => {
 }
 
 const handleNodeClick = (node: EChartsNode) => {
-  // 可以跳转到人物详情页
+  focusedPerson.value = node.id
+  locatePerson()
+  expandOneLayer()
 }
 
 const goToKnowledge = () => {
@@ -223,9 +277,18 @@ onMounted(async () => {
   max-width: min(100%, 480px);
 }
 
+.crg-toolbar input, .crg-toolbar select {
+  width: 135px;
+  padding: 5px;
+  color: inherit;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border-strong);
+  border-radius: 5px;
+}
+.crg-toolbar { flex-wrap: wrap; font-size: 13px; line-height: 28px; }
 .crg-chart {
   flex: 1;
-  min-height: 400px;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }

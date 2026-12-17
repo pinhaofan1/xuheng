@@ -46,11 +46,11 @@ class ActionMention:
     reason: str | None = None
 
 
-def attribute_actions(text: str, names: Mapping[str, str]) -> list[ActionMention]:
+def attribute_actions(text: str, names: Mapping[str, str | None]) -> list[ActionMention]:
     """Associate explicit actions with the nearest unambiguous named subject.
 
     `names` maps canonical names AND aliases to stable character IDs. Longest
-    matches win; aliases shared by several characters must be rejected upstream.
+    matches win. A shared name or alias is represented by an unresolved ID.
     This is a narrow rule engine, not a general Chinese semantic parser.
     """
     if not text or not names:
@@ -58,7 +58,8 @@ def attribute_actions(text: str, names: Mapping[str, str]) -> list[ActionMention
     name_pattern = re.compile("|".join(map(re.escape, sorted(names, key=len, reverse=True))))
     canonical: dict[str, str] = {}
     for name, entity_id in names.items():
-        canonical.setdefault(entity_id, name)
+        if entity_id is not None:
+            canonical.setdefault(entity_id, name)
     result: list[ActionMention] = []
     carried: tuple[str, str] | None = None
     quote_depth = 0
@@ -71,7 +72,7 @@ def attribute_actions(text: str, names: Mapping[str, str]) -> list[ActionMention
             previous = [m for m in mentions if m.end() <= action.start()]
             subject = previous[-1] if previous else None
             entity_id = names[subject.group()] if subject else (carried[0] if carried else None)
-            entity_name = canonical.get(entity_id) if entity_id else None
+            entity_name = canonical.get(entity_id) if entity_id else subject.group() if subject else None
             bridge = before[subject.end():] if subject else before
             reason = None
             action_key = _KEYWORDS[action.group()]
@@ -79,7 +80,9 @@ def attribute_actions(text: str, names: Mapping[str, str]) -> list[ActionMention
                 # A mention of a power is not evidence that someone used it.
                 continue
             local_quotes = quote_depth + before.count("“") + before.count("「") - before.count("”") - before.count("」")
-            if not entity_id:
+            if subject and not entity_id:
+                reason = "同名人物或共享别名，需确认具体身份"
+            elif not entity_id:
                 reason = "没有可确定的行为主体"
             elif local_quotes > 0 or '"' in before or "'" in before:
                 reason = "引述中的行为需要人工确认"
@@ -107,7 +110,8 @@ def attribute_actions(text: str, names: Mapping[str, str]) -> list[ActionMention
             ))
         if mentions:
             last = mentions[-1]
-            carried = (names[last.group()], canonical[names[last.group()]]) if len({names[m.group()] for m in mentions}) == 1 else None
+            last_id = names[last.group()]
+            carried = (last_id, canonical[last_id]) if last_id and len({names[m.group()] for m in mentions}) == 1 else None
         elif _OTHER_SUBJECT.search(fragment):
             carried = None
         quote_depth = max(0, quote_depth + fragment.count("“") + fragment.count("「") - fragment.count("”") - fragment.count("」"))

@@ -125,6 +125,7 @@ export interface NovelDTO {
 }
 
 export const novelApi = {
+  importDemo: () => apiClient.post<{ novel_id: string; review_url: string; conflicts: number; uncertain: number }>('/novels/demo', {}),
   /**
    * List all novels
    * GET /api/v1/novels

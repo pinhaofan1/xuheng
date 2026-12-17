@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from hashlib import sha256
+from pathlib import Path
 import time
 from typing import Any, Protocol, runtime_checkable
 
@@ -20,6 +22,27 @@ class DaemonLoopHost(Protocol):
     def _get_active_novels(self) -> list: ...
     def _cleanup_stale_stop_signals(self, active_novels: list) -> None: ...
     async def _process_novel(self, novel: Any) -> None: ...
+
+
+def process_exclusive_tick(host, loop, novel):
+    """Serialize one book across local daemon processes without holding SQLite open."""
+    from infrastructure.persistence.backup_service import BackupBusy, file_lock
+
+    repository = getattr(host, "novel_repository", None)
+    path = getattr(getattr(repository, "db", None), "db_path", None)
+    if not isinstance(path, (str, Path)) or str(path) == ":memory:":
+        loop.run_until_complete(host._process_novel(novel))
+        return
+    key = sha256(novel.novel_id.value.encode()).hexdigest()
+    try:
+        handle = file_lock(Path(path).resolve().parent / ".xuheng-workers" / (key + ".lock"))
+    except BackupBusy:
+        return
+    with handle:
+        # Another executor may have finished its tick since the initial list query.
+        fresh = repository.get_by_id(novel.novel_id)
+        if fresh is not None and fresh.current_stage == novel.current_stage and fresh.autopilot_status == novel.autopilot_status:
+            loop.run_until_complete(host._process_novel(fresh))
 
 
 def run_daemon_loop(host: DaemonLoopHost, *, banner: str | None = None) -> None:
@@ -67,7 +90,7 @@ def run_daemon_loop(host: DaemonLoopHost, *, banner: str | None = None) -> None:
             if active_novels:
                 for novel in active_novels:
                     novel_start = time.time()
-                    loop.run_until_complete(host._process_novel(novel))
+                    process_exclusive_tick(host, loop, novel)
                     novel_elapsed = time.time() - novel_start
                     logger.debug(
                         "   [%s] 处理耗时: %.2fs",

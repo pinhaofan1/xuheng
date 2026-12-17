@@ -222,6 +222,42 @@ os._exit(23)
     assert db.fetch_one('SELECT count(*) AS n FROM effects')['n'] == 1
 
 
+def test_two_processes_cannot_claim_tasks_for_the_same_novel(store, db, tmp_path):
+    first = create_work(store)
+    db.execute("INSERT INTO chapters(id,novel_id,number,title,content,status) VALUES ('c2','book',2,'fixture','second text','completed')")
+    db.commit()
+    second_task = store.enqueue('book', 2, 'second text')
+    gate = tmp_path / 'gate'
+    gate.mkdir()
+    script = tmp_path / 'claim.py'
+    script.write_text('''import sys,time
+from pathlib import Path
+from infrastructure.persistence.database.connection import DatabaseConnection
+from infrastructure.persistence.database.aftermath_task_store import AftermathTaskStore
+db=DatabaseConnection(sys.argv[1]); store=AftermathTaskStore(db)
+Path(sys.argv[4], 'ready-' + sys.argv[3]).touch()
+while len(list(Path(sys.argv[4]).glob('ready-*'))) < 2: time.sleep(.01)
+print(int(store.claim('book',sys.argv[2],sys.argv[3])))
+''', encoding='utf-8')
+    env = {**os.environ, 'PYTHONPATH': str(Path.cwd())}
+    processes = [subprocess.Popen([sys.executable, str(script), db.db_path, task_id, owner, str(gate)],
+                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                 for task_id, owner in ((first.task['id'], 'owner-1'), (second_task['id'], 'owner-2'))]
+    try:
+        # Distinct readiness files let both processes enter claim concurrently.
+        for process in processes:
+            process.wait(timeout=20)
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.kill()
+    outcomes = [process.communicate()[0].strip() for process in processes]
+    assert outcomes.count('1') == 1, outcomes
+    with store.connection() as conn:
+        running = conn.execute("SELECT count(*) FROM xh_aftermath_tasks WHERE novel_id='book' AND status='running'").fetchone()[0]
+    assert running == 1
+
+
 def test_stale_or_deleted_chapter_cannot_apply_or_resume_old_work(store, db):
     work = create_work(store)
     assert store.claim('book', work.task['id'], work.owner)
@@ -526,3 +562,34 @@ async def test_real_pipeline_reuses_model_bundle_and_completes_local_auxiliary_r
     from infrastructure.persistence.database.fact_store import FactStore
     facts = FactStore(db).list_facts('book')['facts']
     assert len(facts) == 1 and facts[0]['status'] == 'pending' and facts[0]['source_valid']
+
+
+def test_daemon_tick_excludes_another_process_and_recovers_after_exit(tmp_path):
+    from engine.runtime.daemon_loop import process_exclusive_tick
+    from hashlib import sha256
+    import asyncio
+    key = sha256(b"book").hexdigest()
+    path = tmp_path / ".xuheng-workers" / (key + ".lock")
+    script = """import sys
+from infrastructure.persistence.backup_service import file_lock
+handle = file_lock(sys.argv[1])
+print("ready", flush=True)
+sys.stdin.readline()
+"""
+    novel = SimpleNamespace(novel_id=SimpleNamespace(value="book"), current_stage="writing", autopilot_status="running")
+    repo = SimpleNamespace(db=SimpleNamespace(db_path=tmp_path/"books.db"), get_by_id=lambda key: novel)
+    host = SimpleNamespace(novel_repository=repo, _process_novel=AsyncMock())
+    loop = asyncio.new_event_loop()
+    try:
+        with subprocess.Popen([sys.executable, "-c", script, str(path)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True) as worker:
+            try:
+                assert worker.stdout.readline().strip() == "ready"
+                process_exclusive_tick(host, loop, novel)
+                host._process_novel.assert_not_awaited()
+            finally:
+                worker.kill()
+        process_exclusive_tick(host, loop, novel)
+        host._process_novel.assert_awaited_once()
+    finally:
+        loop.close()

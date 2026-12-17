@@ -16,6 +16,8 @@ from interfaces.api.dependencies import (
 )
 from interfaces.api.urls import bible_generation_status_url
 from domain.shared.exceptions import EntityNotFoundError
+from application.audit.services.demo_novel import DEMO_NOVEL_ID, install_demo_novel
+from infrastructure.persistence.database.connection import get_database
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +116,21 @@ async def _generate_bible_background(
 
 
 # Routes
+@router.post("/demo", status_code=200)
+def import_demo_novel():
+    """Install the bundled local example additively and return its review entry."""
+    try:
+        result = install_demo_novel(get_database())
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "novel_id": DEMO_NOVEL_ID,
+        "review_url": f"/book/{DEMO_NOVEL_ID}/review/2",
+        "conflicts": len(result["issues"]),
+        "uncertain": len(result["uncertain"]),
+    }
+
+
 @router.post("/", response_model=NovelDTO, status_code=201)
 async def create_novel(
     request: CreateNovelRequest,

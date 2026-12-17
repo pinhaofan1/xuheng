@@ -41,7 +41,7 @@ class EvidenceReviewStore:
     @staticmethod
     def _read_rules(conn, novel_id: str) -> RuleSet:
         rows = conn.execute(
-            """SELECT s.revision, p.id, p.name, t.category, t.value
+            """SELECT s.revision, p.id, p.name, p.character_id, t.category, t.value
                FROM xh_rule_sets s LEFT JOIN xh_rule_profiles p ON p.novel_id = s.novel_id
                LEFT JOIN xh_rule_terms t ON t.novel_id = p.novel_id AND t.profile_id = p.id
                WHERE s.novel_id = ? ORDER BY p.id, t.category, t.value""", (novel_id,),
@@ -53,7 +53,7 @@ class EvidenceReviewStore:
             if row["id"] is None:
                 continue
             profile = profiles.setdefault(row["id"], {
-                "id": row["id"], "name": row["name"], "aliases": [],
+                "id": row["id"], "name": row["name"], "character_id": row["character_id"], "aliases": [],
                 "allowed_magic": [], "forbidden_actions": [],
                 'facts': [],
             })
@@ -89,6 +89,10 @@ class EvidenceReviewStore:
         current = self.get_rules(novel_id)
         if current.revision != rules.revision:
             raise ReviewConflict("设定已在别处更新，请刷新后再保存")
+        if any(p.character_id and not self.db.fetch_one("""SELECT id FROM unified_characters WHERE novel_id=? AND id=?
+            LIMIT 1""",
+            (novel_id,p.character_id)) for p in rules.profiles):
+            raise ValueError('审校档案只能链接本作品的人物')
         revision = uuid4().hex
         guard = "EXISTS (SELECT 1 FROM xh_rule_sets WHERE novel_id = ? AND revision = ?)"
         with self.db.transaction() as tx:
@@ -96,8 +100,8 @@ class EvidenceReviewStore:
             tx.execute("UPDATE xh_rule_sets SET revision = ?, content_hash = ? WHERE novel_id = ? AND revision = ?", (revision, rules.content_hash(), novel_id, rules.revision))
             tx.execute(f"DELETE FROM xh_rule_profiles WHERE novel_id = ? AND {guard}", (novel_id, novel_id, revision))
             for p in rules.profiles:
-                tx.execute(f"INSERT INTO xh_rule_profiles(novel_id, id, name) SELECT ?, ?, ? WHERE {guard}",
-                           (novel_id, p.id, p.name, novel_id, revision))
+                tx.execute(f"INSERT INTO xh_rule_profiles(novel_id, id, name, character_id) SELECT ?, ?, ?, ? WHERE {guard}",
+                           (novel_id, p.id, p.name, p.character_id, novel_id, revision))
                 for category in ("aliases", "allowed_magic", "forbidden_actions"):
                     for value in getattr(p, category):
                         tx.execute(f"INSERT INTO xh_rule_terms(novel_id, profile_id, category, value) SELECT ?, ?, ?, ? WHERE {guard}",
@@ -281,5 +285,9 @@ class EvidenceReviewStore:
 
     def character_rows(self, novel_id: str) -> list[dict]:
         self.require_novel(novel_id)
-        return self.db.fetch_all('SELECT id,name,description,gender,age,appearance,personality,background,core_belief '
+        rows = self.db.fetch_all('SELECT id,name,description,gender,age,appearance,personality,background,core_belief '
                                  'FROM unified_characters WHERE novel_id=? ORDER BY id LIMIT 65', (novel_id,))
+        aliases = {}
+        for item in self.db.fetch_all("SELECT character_id,alias FROM xh_character_aliases WHERE novel_id=?", (novel_id,)):
+            aliases.setdefault(item["character_id"], []).append(item["alias"])
+        return [dict(row, aliases=aliases.get(row["id"], [])) for row in rows]

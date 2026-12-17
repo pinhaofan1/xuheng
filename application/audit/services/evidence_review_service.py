@@ -37,8 +37,13 @@ class ReviewStore(Protocol):
 def review_text(content: str, rules: RuleSet) -> tuple[list[dict], list[dict]]:
     """Pure rule evaluation, shared by the API and offline evaluation harness."""
     profiles = {p.id: p for p in rules.profiles}
-    names = {p.name: p.id for p in rules.profiles}
-    names.update({alias: p.id for p in rules.profiles for alias in p.aliases})
+    names: dict[str, str | None] = {}
+    for profile in rules.profiles:
+        for name in (profile.name, *profile.aliases):
+            if name in names and names[name] != profile.id:
+                names[name] = None
+            else:
+                names[name] = profile.id
     issues, uncertain = [], []
     for mention in attribute_actions(content, names):
         profile = profiles.get(mention.entity_id)

@@ -11,6 +11,8 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from application.audit.evidence_models import AIReviewRequest, FeedbackRequest, HistorySearchRequest, RuleSet, RunReviewRequest, text_hash
+from application.character.dtos.identity import RenameCharacter, MergeCharacters
+from infrastructure.persistence.database.character_identity_store import CharacterIdentityStore
 from application.audit.fact_models import FactDecision
 from application.audit.services.evidence_review_service import (
     EvidenceReviewService, ReviewConflict, ReviewNotFound, ReviewUnavailable,
@@ -416,3 +418,35 @@ def save_retrieval_config(request: RetrievalConfigUpdate):
 def test_retrieval_config():
     from application.ai.retrieval_config_service import RetrievalConfigService
     return _call(lambda: asyncio.run(RetrievalConfigService(get_database()).test()))
+
+
+def identity_store(service: EvidenceReviewService = Depends(get_evidence_review_service)):
+    return CharacterIdentityStore(service.store.db)
+
+
+@router.get("/{novel_id}/identities")
+def identities(novel_id: str, store: CharacterIdentityStore = Depends(identity_store)):
+    return _call(lambda: store.get(novel_id))
+
+
+@router.get("/{novel_id}/identities/preview")
+def preview_identity(novel_id: str, source_id: str, target_id: str | None = None,
+                     name: str | None = None, store: CharacterIdentityStore = Depends(identity_store)):
+    return _call(lambda: store.preview(novel_id, source_id, target_id, name))
+
+
+@router.post("/{novel_id}/identities/rename")
+def rename_identity(novel_id: str, source_id: str, request: RenameCharacter,
+                    store: CharacterIdentityStore = Depends(identity_store)):
+    return _call(lambda: store.change(novel_id, source_id, request))
+
+
+@router.post("/{novel_id}/identities/merge")
+def merge_identity(novel_id: str, request: MergeCharacters,
+                   store: CharacterIdentityStore = Depends(identity_store)):
+    return _call(lambda: store.change(novel_id, request.source_id, request, merge=True))
+
+
+@router.post("/{novel_id}/identities/{operation_id}/undo")
+def undo_identity(novel_id: str, operation_id: str, store: CharacterIdentityStore = Depends(identity_store)):
+    return _call(lambda: store.undo(novel_id, operation_id))

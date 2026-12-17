@@ -198,9 +198,42 @@ class OperationJournal(UsageLedger, ValidationBudget):
         body = {k:v for k,v in job.items() if k != "event"}
         with self.connection() as conn:
             if request is not None:
+                conn.execute("BEGIN IMMEDIATE")
+                active = conn.execute("SELECT body FROM jobs WHERE novel_id=? AND number=? AND status IN ('queued','running')",
+                                      (job["novel_id"], job["number"])).fetchone()
+                if active:
+                    return json.loads(active[0])
                 conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?)", (job["id"], job["novel_id"], job["number"], job["status"], json.dumps(body, ensure_ascii=False), json.dumps(request, ensure_ascii=False)))
             else:
+                conn.execute("BEGIN IMMEDIATE")
+                row = conn.execute("SELECT body FROM jobs WHERE id=?", (job["id"],)).fetchone()
+                if not row:
+                    return
+                current = json.loads(row[0])
+                if current.get("owner") != body.get("owner"):
+                    return current
+                if current["status"] not in ("running","queued") and body["status"] in ("running","queued"):
+                    return current
+                if current.get("cancel_requested"):
+                    body["cancel_requested"] = True
                 conn.execute("UPDATE jobs SET status=?,body=? WHERE id=?", (job["status"], json.dumps(body, ensure_ascii=False), job["id"]))
+
+    def request_review_cancel(self, job_id):
+        with self.connection() as conn:
+            conn.execute("""UPDATE jobs SET body=json_set(body, '$.cancel_requested', json('true'))
+                WHERE id=? AND status IN ('queued','running')""", (job_id,))
+
+    def expire_review(self, observed, updated):
+        with self.connection() as conn:
+            result = conn.execute("""UPDATE jobs SET status=?,body=? WHERE id=? AND status IN ('queued','running')
+                AND json_extract(body,'$.updated_at')=?""",
+                (updated["status"], json.dumps(updated, ensure_ascii=False), updated["id"], observed))
+            return bool(result.rowcount)
+
+    def review_job(self, job_id):
+        with self.connection() as conn:
+            row = conn.execute("SELECT body FROM jobs WHERE id=?", (job_id,)).fetchone()
+            return json.loads(row[0]) if row else None
 
     def jobs(self, novel_id=None):
         with self.connection() as conn:

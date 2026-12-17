@@ -38,8 +38,10 @@ const props = withDefaults(defineProps<{
   nodes: GraphNode[]
   links: GraphLink[]
   categories?: string[]
+  showLabels?: boolean
   height?: string
 }>(), {
+  showLabels: true,
   height: '600px',
   categories: () => []
 })
@@ -102,7 +104,7 @@ const tooltip = computed(() => ({
 }))
 
 /**
- * 大图（>80节点）关闭动画并降低 force 强度，减少掉帧。
+ * 大图（>80节点）关闭动画并使用环形布局，减少掉帧。
  * 小图保留动画以提升视觉体验。
  */
 const chartOption = computed(() => {
@@ -114,14 +116,14 @@ const chartOption = computed(() => {
     series: [
       {
         type: 'graph',
-        layout: 'force',
+        layout: large ? 'circular' : 'force',
         data: props.nodes,
         links: props.links,
         categories: props.categories.map(name => ({ name })),
         roam: true,
         labelLayout: { hideOverlap: true },
         label: {
-          show: true,
+          show: props.showLabels,
           position: 'right',
           fontSize: 12,
         },
